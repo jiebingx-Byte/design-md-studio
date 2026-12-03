@@ -1,0 +1,10 @@
+# 统一换行符为 LF，避免 Windows 提交把文件写成 CRLF
+* text=auto eol=lf
+
+# 二进制文件不做换行转换
+*.png binary
+*.jpg binary
+*.webp binary
+*.ico binary
+*.woff binary
+*.woff2 binary

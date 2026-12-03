@@ -3,6 +3,24 @@
   "version": "1.0.0",
   "private": true,
   "description": "Turn any website into an AI-readable design specification markdown file.",
+  "license": "MIT",
+  "author": "jiebingx-Byte",
+  "homepage": "https://design-md.traesite.cn",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/jiebingx-Byte/design-md-studio.git"
+  },
+  "bugs": {
+    "url": "https://github.com/jiebingx-Byte/design-md-studio/issues"
+  },
+  "keywords": [
+    "design-system",
+    "design-tokens",
+    "markdown",
+    "cloudflare-workers",
+    "ai",
+    "css-analysis"
+  ],
   "main": "worker.js",
   "type": "module",
   "engines": {
