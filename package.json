@@ -1,0 +1,16 @@
+{
+  "name": "design-md-studio",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Turn any website into an AI-readable design specification markdown file.",
+  "main": "worker.js",
+  "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "start": "node server.js",
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy"
+  }
+}

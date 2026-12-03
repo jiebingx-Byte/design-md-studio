@@ -1,0 +1,11 @@
+# Cloudflare Workers + 静态资源（推荐：一个 Worker 同时提供页面与 /api/analyze）
+# 用法：npx wrangler deploy
+
+name = "design-md-studio"
+main = "worker.js"
+compatibility_date = "2025-09-01"
+
+# 静态文件目录；未命中静态资源的请求会进入 worker.js（/api/analyze 由此提供）
+[assets]
+directory = "./public"
+binding = "ASSETS"

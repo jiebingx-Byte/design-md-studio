@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>design.md — 把网站蒸馏成 AI 可读的设计规范</title>
+<meta name="description" content="输入任意网站地址，自动解析其配色、字体、间距、圆角与布局规则，生成一份可直接喂给 AI 的设计规范 Markdown 文档。" />
+<link rel="stylesheet" href="/styles.css" />
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%2314130f'/%3E%3Cg fill='%23ffffff'%3E%3Crect x='6' y='6' width='8.5' height='8.5' rx='2'/%3E%3Crect x='17.5' y='6' width='8.5' height='8.5' rx='4.25' opacity='.45'/%3E%3Crect x='6' y='17.5' width='8.5' height='8.5' rx='4.25' opacity='.45'/%3E%3Crect x='17.5' y='17.5' width='8.5' height='8.5' rx='2'/%3E%3C/g%3E%3C/svg%3E" />
+</head>
+<body>
+<header class="nav">
+  <a class="brand" href="/">
+    <span class="brand-mark" aria-hidden="true">
+      <svg viewBox="0 0 24 24" width="20" height="20"><rect x="2" y="2" width="9" height="9" rx="2" fill="currentColor"/><rect x="13" y="2" width="9" height="9" rx="4.5" fill="currentColor" opacity=".45"/><rect x="2" y="13" width="9" height="9" rx="4.5" fill="currentColor" opacity=".45"/><rect x="13" y="13" width="9" height="9" rx="2" fill="currentColor"/></svg>
+    </span>
+    <span class="brand-text">design<span class="dot">.</span>md</span>
+  </a>
+  <nav class="nav-links">
+    <a href="#how">工作原理</a>
+    <a href="#tool">开始分析</a>
+  </nav>
+</header>
+
+<main>
+  <section class="hero">
+    <p class="eyebrow">DESIGN SPEC EXTRACTOR</p>
+    <h1>把任意网站，<br />蒸馏成 <em>AI 可读</em> 的设计规范。</h1>
+    <p class="lede">
+      输入一个网址，自动提取它的配色、字体层级、间距节奏、圆角与布局断点，
+      整理成一份结构化的 Markdown 设计文档 —— 直接交给 AI，让它按这套风格写页面。
+    </p>
+  </section>
+
+  <section class="tool" id="tool">
+    <form class="analyzer" id="analyze-form" autocomplete="off">
+      <div class="field">
+        <span class="field-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.6 2.5 15.4 0 18M12 3c-2.5 2.6-2.5 15.4 0 18"/></svg>
+        </span>
+        <input id="url-input" type="text" inputmode="url" placeholder="https://linear.app" aria-label="要分析的网站地址" />
+      </div>
+      <button type="submit" id="analyze-btn">
+        <span class="btn-label">分析并生成</span>
+        <span class="btn-spinner" aria-hidden="true"></span>
+      </button>
+    </form>
+
+    <div class="examples" id="examples">
+      <span class="examples-label">试试：</span>
+      <button type="button" data-url="https://linear.app">linear.app</button>
+      <button type="button" data-url="https://vercel.com">vercel.com</button>
+      <button type="button" data-url="https://stripe.com">stripe.com</button>
+      <button type="button" data-url="https://tailwindcss.com">tailwindcss.com</button>
+    </div>
+
+    <div class="pipeline" id="pipeline" hidden>
+      <div class="step" data-step="fetch"><span class="pulse"></span><span>抓取页面与样式表</span></div>
+      <div class="step" data-step="extract"><span class="pulse"></span><span>提取设计令牌</span></div>
+      <div class="step" data-step="generate"><span class="pulse"></span><span>生成规范文档</span></div>
+    </div>
+
+    <div class="alert" id="alert" hidden></div>
+  </section>
+
+  <section class="result" id="result" hidden>
+    <div class="result-head">
+      <div class="result-identity">
+        <h2 id="result-title">—</h2>
+        <a id="result-url" href="#" target="_blank" rel="noopener noreferrer">—</a>
+      </div>
+      <div class="result-meta" id="result-meta"></div>
+    </div>
+
+    <div class="result-bar">
+      <div class="tabs" role="tablist">
+        <button role="tab" class="tab active" data-tab="preview">预览</button>
+        <button role="tab" class="tab" data-tab="analysis">设计分析</button>
+        <button role="tab" class="tab" data-tab="markdown">Markdown</button>
+        <button role="tab" class="tab" data-tab="tokens">设计令牌</button>
+      </div>
+      <div class="actions">
+        <button type="button" class="ghost" id="copy-btn">复制</button>
+        <button type="button" class="ghost" id="download-btn">下载 .md</button>
+      </div>
+    </div>
+
+    <div class="coverage-note" id="coverage-note" hidden></div>
+
+    <div class="panel active" id="panel-preview">
+      <article class="md-body" id="md-preview"></article>
+    </div>
+    <div class="panel" id="panel-analysis">
+      <div id="analysis-body"></div>
+    </div>
+    <div class="panel" id="panel-markdown">
+      <pre class="md-source" id="md-source"></pre>
+    </div>
+    <div class="panel" id="panel-tokens">
+      <div id="tokens-body"></div>
+    </div>
+  </section>
+
+  <section class="how" id="how">
+    <h2 class="section-title">它到底做了什么</h2>
+    <div class="how-grid">
+      <article class="how-card">
+        <span class="how-index">01</span>
+        <h3>读取真实样式</h3>
+        <p>抓取页面 HTML 与全部外链样式表，解析实际生效的 CSS 声明，而不是猜测截图。</p>
+      </article>
+      <article class="how-card">
+        <span class="how-index">02</span>
+        <h3>归纳设计系统</h3>
+        <p>按出现频率与语义角色收敛出配色、字阶、间距基数、圆角与断点，剔除偶然值。</p>
+      </article>
+      <article class="how-card">
+        <span class="how-index">03</span>
+        <h3>输出可执行规范</h3>
+        <p>生成带 YAML 头、令牌表与 Do / Don't 规则的 Markdown，AI 拿到即可按风格实现。</p>
+      </article>
+    </div>
+  </section>
+</main>
+
+<footer class="footer">
+  <span>design.md · 把一个站点的审美，翻译成机器能读的语言</span>
+  <span class="footer-note">仅供设计研究与学习参考</span>
+</footer>
+
+<script src="/app.js"></script>
+</body>
+</html>
