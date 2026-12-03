@@ -6,7 +6,7 @@
 
 [![License: MIT](https://img.shields.io/badge/license-MIT-2ea44f.svg)](LICENSE)
 [![Node](https://img.shields.io/badge/node-%3E%3D20-339933.svg)](https://nodejs.org)
-[![Cloudflare Workers](https://img.shields.io/badge/Cloudflare-Workers-F38020.svg)](https://workers.cloudflare.com)
+[![Deploy](https://img.shields.io/badge/deploy-self--hosted%20%7C%20serverless-555.svg)](#部署)
 
 [在线体验](https://design-md.traesite.cn) · [问题反馈](https://github.com/jiebingx-Byte/design-md-studio/issues)
 
@@ -19,7 +19,7 @@
 - [它解决什么问题](#它解决什么问题)
 - [功能特性](#功能特性)
 - [快速开始](#快速开始)
-- [部署到 Cloudflare](#部署到-cloudflare)
+- [部署](#部署)
 - [API 契约](#api-契约)
 - [项目结构](#项目结构)
 - [工作原理](#工作原理)
@@ -70,46 +70,34 @@ npm start
 
 打开 <http://localhost:8000>，输入任意公开网址即可。
 
-> 本地 `npm start` 使用 `server.js`（Node HTTP 服务）。Cloudflare 部署时不会使用它，只作为本地预览。
+> `npm start` 使用 `server.js`（Node HTTP 服务），同一个进程同时提供静态文件与接口，适合本地开发与自托管。
 
-## 部署到 Cloudflare
+## 部署
 
-项目同时提供 Worker 入口与静态资源，两种接入方式任选。
+生产环境由两部分组成：
 
-### 方式 A：单个 Worker（推荐）
+| 部分 | 内容 | 要求 |
+| --- | --- | --- |
+| 静态前端 | `public/` 下的三个文件 | 任意静态文件托管 |
+| 分析接口 | `POST /api/analyze` | 能运行 Node.js 20+ 或等价 JS 运行时 |
 
-`wrangler.toml` 已就位，`main = "worker.js"`，`public/` 作为静态资源绑定到 `ASSETS`。
-
-```bash
-npx wrangler login
-npx wrangler deploy
-```
-
-也可以走 Git 集成：GitHub 仓库 → Cloudflare **Workers & Pages → Create → Workers → Import a repository**，部署命令填 `npx wrangler deploy`，之后推送到 `main` 自动发布。
-
-> ⚠️ 必须选择 **Workers**，不要选 **Pages**。Pages 不读取这套 `wrangler.toml`，结果是页面能打开但 `/api/analyze` 返回 404。
-
-### 方式 B：独立 API Worker
+最直接的方式是用一个进程同时提供两者：
 
 ```bash
-cp wrangler.api.toml.example wrangler.api.toml
-npx wrangler deploy -c wrangler.api.toml
+PORT=8080 npm start   # 不设置时默认 8000
 ```
 
-然后在 `public/index.html` 里注入 API 地址（`worker.js` 已开启 CORS）：
+服务监听 `0.0.0.0`，端口由 `PORT` 环境变量控制，静态资源与接口同源，不需要额外配置。
+
+如果希望前后端分离，把 `public/` 托管到任意静态服务，把分析接口单独部署，然后在 `index.html` 中指定接口地址：
 
 ```html
-<script>window.DESIGNMD_API_BASE = 'https://designmd-api.<你的子域>.workers.dev'</script>
+<script>window.DESIGNMD_API_BASE = 'https://api.example.com'</script>
 ```
 
-`public/` 可部署到任意静态托管。
+接口已开启 CORS，允许 `POST` 与 `OPTIONS` 预检。
 
-### 关于运行时额度
-
-分析过程要在服务端解析最多 6 MB 的 CSS，属于 CPU 密集型任务：
-
-- **Workers 免费版每请求只有 10 ms CPU**，实测不足以跑完（见[已知限制](#已知限制)）；
-- **Workers Paid（$5/月）默认 30 秒 CPU**，可满足需求，无需改代码。
+> 仓库同时提供一个 `worker.js` 入口，供 Serverless 类运行时使用；它与 `server.js` 共用 `lib/analyze.js`，同一套逻辑，按需选用。
 
 ## API 契约
 
@@ -156,8 +144,8 @@ npx wrangler deploy -c wrangler.api.toml
 
 ```
 .
-├── worker.js                  # Cloudflare Worker 入口：/api/analyze + 静态兜底
-├── server.js                  # 本地预览用的 Node 服务（Cloudflare 不使用）
+├── server.js                  # Node 服务入口：本地预览与自托管部署
+├── worker.js                  # 可选：Serverless 运行时入口（共用同一份分析逻辑）
 ├── lib/
 │   └── analyze.js             # 分析核心：抓取、解析、收敛、分析、生成 Markdown
 ├── public/                    # 静态前端
@@ -166,8 +154,8 @@ npx wrangler deploy -c wrangler.api.toml
 │   └── app.js                 # 含轻量 Markdown 渲染器与样板间渲染
 ├── docs/
 │   └── screenshot.png         # README 截图
-├── wrangler.toml              # 方式 A 配置
-├── wrangler.api.toml.example  # 方式 B 配置样例
+├── wrangler.toml              # Serverless 入口的可选配置
+├── wrangler.api.toml.example  # 仅提供接口的配置样例
 ├── LICENSE
 └── package.json
 ```
@@ -203,11 +191,11 @@ npx wrangler deploy -c wrangler.api.toml
 
 ## 已知限制
 
-- **CPU 开销**：解析大体积 CSS 是本项目最大的成本。实测 50 KB CSS ≈ 5 ms、0.5 MB ≈ 34 ms、2 MB ≈ 59 ms（本地单线程，接近 Workers 的 CPU 计时口径）。免费版 10 ms 基本跑不动。
+- **CPU 开销**：解析大体积 CSS 是本项目最大的成本。实测 50 KB CSS ≈ 5 ms、0.5 MB ≈ 34 ms、2 MB ≈ 59 ms（本地单线程，接近 CPU 计时口径）。若部署在按 CPU 时间计费的 Serverless 运行时，请先确认额度是否足够；自建 Node 服务不受此限制。
 - **JS 渲染型站点**：服务端抓不到运行时注入的样式（CSS-in-JS、styled-components 等），此时覆盖率会降为 low 并在结果中说明。这是设计内的行为，不是 bug。
 - **字体还原**：只读取字体栈，不下载字体文件。样板间里出现的是系统可用字体，属于近似渲染。
 - **反爬站点**：Behance、Dribbble 等站点会直接拦截机房流量，返回连接超时或 403，无法分析。
-- **限流非全局**：`429` 基于 Worker isolate 内存计数，多实例下实际阈值会放宽；需要精确限流请使用 Cloudflare Rate Limiting 规则。
+- **限流非全局**：`429` 基于单实例内存计数，多实例部署时实际阈值会放宽；对精确限流有要求，请在网关或反向代理层配置。
 
 ## 常见问题
 
@@ -216,9 +204,6 @@ npx wrangler deploy -c wrangler.api.toml
 
 **Q：提示 `Unexpected end of JSON input`？**
 响应体为空或被截断，通常是请求耗时超过网关限制。当前版本已加入空响应与解析失败的中文兜底提示。
-
-**Q：Cloudflare 拖拽上传报「此上传程序暂不支持需要构建过程的项目」？**
-拖拽入口只接受纯静态文件，检测到 `wrangler.toml` 就会拒绝。本项目需要 Worker 运行时，请改用 `npx wrangler deploy` 或 Git 集成。
 
 **Q：换 favicon 后浏览器还是旧图标？**
 浏览器缓存较顽固，强制刷新（Ctrl+F5）或换无痕窗口。
