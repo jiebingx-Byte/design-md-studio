@@ -103,11 +103,24 @@ async function serveStatic(req, res, pathname) {
   }
 }
 
+function llmConfig() {
+  return {
+    apiKey: process.env.LLM_API_KEY || '',
+    baseUrl: process.env.LLM_BASE_URL || '',
+    model: process.env.LLM_MODEL || ''
+  };
+}
+
 async function handleRequest(req, res) {
   const url = new URL(req.url, `http://${req.headers.host || 'localhost'}`);
 
   if (req.method === 'GET' && url.pathname === '/healthz') {
     sendJson(res, 200, { ok: true, service: 'design-md-studio' });
+    return;
+  }
+
+  if (req.method === 'GET' && url.pathname === '/api/capabilities') {
+    sendJson(res, 200, { ok: true, data: { ai: Boolean(llmConfig().apiKey) } });
     return;
   }
 
@@ -140,7 +153,10 @@ async function handleRequest(req, res) {
     }
 
     try {
-      const result = await analyzeSite(payload.url);
+      const result = await analyzeSite(payload.url, {
+        ai: payload.ai !== false,
+        llm: llmConfig()
+      });
       sendJson(res, 200, { ok: true, data: result });
     } catch (err) {
       const message =

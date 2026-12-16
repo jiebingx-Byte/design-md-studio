@@ -274,6 +274,33 @@ main {
   color: var(--ink-mute);
 }
 
+.ai-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-top: 14px;
+  font-size: 13px;
+}
+
+.ai-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--ink-soft);
+  cursor: pointer;
+  user-select: none;
+}
+
+.ai-toggle input {
+  width: 16px;
+  height: 16px;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+
+.ai-hint { color: var(--ink-mute); font-size: 12.5px; }
+
 .step { display: inline-flex; align-items: center; gap: 8px; }
 
 .step .pulse {

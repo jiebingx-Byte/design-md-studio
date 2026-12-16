@@ -4,7 +4,9 @@ const $ = (sel, root = document) => root.querySelector(sel);
 const $$ = (sel, root = document) => Array.from(root.querySelectorAll(sel));
 
 // 默认与静态站点同源；独立部署 API Worker 时在页面里设置 window.DESIGNMD_API_BASE
-const ANALYZE_ENDPOINT = `${String(window.DESIGNMD_API_BASE || '').replace(/\/$/, '')}/api/analyze`;
+const API_ROOT = String(window.DESIGNMD_API_BASE || '').replace(/\/$/, '');
+const ANALYZE_ENDPOINT = `${API_ROOT}/api/analyze`;
+const CAPABILITIES_ENDPOINT = `${API_ROOT}/api/capabilities`;
 
 const form = $('#analyze-form');
 const input = $('#url-input');
@@ -12,6 +14,28 @@ const button = $('#analyze-btn');
 const pipeline = $('#pipeline');
 const alertBox = $('#alert');
 const result = $('#result');
+const aiWrap = $('#ai-toggle-wrap');
+const aiToggle = $('#ai-toggle');
+const aiHint = $('#ai-hint');
+
+let aiAvailable = false;
+
+async function loadCapabilities() {
+  try {
+    const res = await fetch(CAPABILITIES_ENDPOINT);
+    const json = await res.json();
+    aiAvailable = Boolean(json && json.ok && json.data && json.data.ai);
+  } catch {
+    aiAvailable = false;
+  }
+  if (aiAvailable) {
+    aiWrap.hidden = false;
+    aiHint.hidden = true;
+  } else {
+    aiWrap.hidden = true;
+    aiHint.hidden = false;
+  }
+}
 
 let currentMarkdown = '';
 let currentModel = null;
@@ -504,7 +528,7 @@ async function analyze(url) {
       res = await fetch(ANALYZE_ENDPOINT, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ url }),
+        body: JSON.stringify({ url, ai: aiAvailable ? aiToggle.checked : false }),
         signal: controller.signal
       });
       raw = await res.text();
@@ -545,17 +569,22 @@ async function analyze(url) {
     const metaBox = $('#result-meta');
     const cov = model.coverage || { level: 'high', note: '' };
     const confLabel = { high: '高', medium: '中', low: '低' };
+    const ai = meta.ai || { requested: false, used: false, error: '' };
     metaBox.innerHTML = [
       `<span class="chip accent">${model.palette.theme === 'dark' ? 'DARK' : 'LIGHT'}</span>`,
       `<span class="chip">${model.fonts.length} FONTS</span>`,
       `<span class="chip">${model.palette.list.length} COLORS</span>`,
       `<span class="chip">${meta.cssFiles} CSS FILES</span>`,
-      `<span class="chip conf-${cov.level}">置信度 ${confLabel[cov.level] || '低'}</span>`
+      `<span class="chip conf-${cov.level}">置信度 ${confLabel[cov.level] || '低'}</span>`,
+      `<span class="chip ${ai.used ? 'accent' : ''}">${ai.used ? 'AI 生成' : '模板生成'}</span>`
     ].join('');
 
     const note = $('#coverage-note');
-    if (cov.level !== 'high' && cov.note) {
-      note.textContent = cov.note;
+    const notes = [];
+    if (cov.level !== 'high' && cov.note) notes.push(cov.note);
+    if (ai.requested && !ai.used) notes.push(`AI 叙述生成失败（${ai.error}），已回退到模板叙述。`);
+    if (notes.length) {
+      note.textContent = notes.join(' ');
       note.hidden = false;
     } else {
       note.hidden = true;
@@ -625,6 +654,8 @@ function downloadMarkdown() {
 
 $('#copy-btn').addEventListener('click', copyMarkdown);
 $('#download-btn').addEventListener('click', downloadMarkdown);
+
+loadCapabilities();
 
 document.addEventListener('click', async (e) => {
   const target = e.target;

@@ -54,8 +54,9 @@
 | 布局信号 | flex / grid 声明数量、媒体查询断点、容器最大宽度 |
 | 组件信号 | 按钮、卡片、表单、导航、图片等结构计数 |
 | 设计分析 | 9 个维度的结论，每条都附可测量证据与置信度，测不到的维度明确标注「未观察到」 |
+| AI 叙述层 | 可选接入 OpenAI 兼容接口，把测量结果写成完整设计规范（Overview / 原则 / 组件说明 / Do & Don't） |
 | 样板间 | 用被分析站点自己的令牌渲染真实组件（按钮/卡片/输入框/字阶），可直观对照 |
-| Markdown | 10 节文档 + YAML 头，含「可直接复用的提示词」段落 |
+| Markdown | 标准 DESIGN.md：YAML 令牌（colors / typography / rounded / spacing / components）+ 11 个说明章节 |
 | 结果操作 | 一键复制、下载 `.md` |
 
 ## 快速开始
@@ -99,15 +100,39 @@ PORT=8080 npm start   # 不设置时默认 8000
 
 > 仓库同时提供一个 `worker.js` 入口，供 Serverless 类运行时使用；它与 `server.js` 共用 `lib/analyze.js`，同一套逻辑，按需选用。
 
+## AI 叙述层（可选）
+
+令牌由规则测量，叙述由模型生成——模型只拿到测量结果，不允许改动任何色值或尺寸。
+
+配置三个环境变量即可启用：
+
+| 变量 | 说明 | 示例 |
+| --- | --- | --- |
+| `LLM_API_KEY` | 兼容接口的密钥，仅在服务端使用 | `sk-...` |
+| `LLM_BASE_URL` | 接口根地址，留空则用 OpenAI 官方 | `https://api.deepseek.com/v1` |
+| `LLM_MODEL` | 模型名，留空默认 `gpt-4o-mini` | `deepseek-chat` |
+
+```bash
+LLM_API_KEY=sk-xxx LLM_BASE_URL=https://api.deepseek.com/v1 LLM_MODEL=deepseek-chat npm start
+```
+
+行为约定：
+
+- 未配置 key → 自动使用模板叙述，接口照常返回 200，`meta.ai.used = false`；
+- 模型超时或报错 → 同样降级到模板，原因写入 `meta.ai.error`，不会让整个请求失败；
+- 密钥只在服务端读取，永不下发浏览器；前端通过 `GET /api/capabilities` 判断是否显示 AI 开关；
+- 单次生成通常增加 3–8 秒延迟，费用取决于所选模型。
+
 ## API 契约
 
 ### `POST /api/analyze`
-
 请求：
 
 ```json
-{ "url": "https://linear.app" }
+{ "url": "https://linear.app", "ai": true }
 ```
+
+`ai` 可选，默认 `true`（服务端未配置密钥时会自动降级）。
 
 成功响应（200）：
 
@@ -115,9 +140,19 @@ PORT=8080 npm start   # 不设置时默认 8000
 {
   "ok": true,
   "data": {
-    "markdown": "---\nname: design-linear-app\n...",
+    "markdown": "---\nversion: alpha\n...",
+    "ruleMarkdown": "规则版文档，供对照",
+    "spec": { "colors": {}, "typography": {}, "rounded": {}, "spacing": {}, "components": {} },
     "model": { "palette": {}, "fonts": [], "analysis": {}, "coverage": {} },
-    "meta": { "url": "", "finalUrl": "", "title": "", "host": "", "cssFiles": 6, "htmlBytes": 0 }
+    "meta": {
+      "url": "",
+      "finalUrl": "",
+      "title": "",
+      "host": "",
+      "cssFiles": 6,
+      "htmlBytes": 0,
+      "ai": { "requested": true, "used": true, "error": "" }
+    }
   }
 }
 ```
@@ -140,6 +175,8 @@ PORT=8080 npm start   # 不设置时默认 8000
 
 `GET /healthz` 返回 `{ "ok": true }`，可用于探活。
 
+`GET /api/capabilities` 返回 `{ "ok": true, "data": { "ai": true } }`，前端据此决定是否显示 AI 开关。
+
 ## 项目结构
 
 ```
@@ -147,7 +184,9 @@ PORT=8080 npm start   # 不设置时默认 8000
 ├── server.js                  # Node 服务入口：本地预览与自托管部署
 ├── worker.js                  # 可选：Serverless 运行时入口（共用同一份分析逻辑）
 ├── lib/
-│   └── analyze.js             # 分析核心：抓取、解析、收敛、分析、生成 Markdown
+│   ├── analyze.js             # 分析核心：抓取、解析、收敛、分析
+│   ├── spec.js                # 令牌归一化 + DESIGN.md 渲染
+│   └── llm.js                 # OpenAI 兼容接口的叙述层生成
 ├── public/                    # 静态前端
 │   ├── index.html
 │   ├── styles.css
@@ -172,7 +211,9 @@ PORT=8080 npm start   # 不设置时默认 8000
   → 解析 CSS 声明：颜色、字体、字号、字号权重、间距、圆角、投影、动效、断点
   → 语义加权收敛出设计令牌（:root 权重 5，body/html 4，按钮/标题/卡片 3，其余 1）
   → 生成 9 个维度的设计分析（结论 + 证据 + 置信度）
-  → 输出 Markdown（10 节 + YAML 头 + 提示词段）
+  → 令牌归一化为 DESIGN.md 结构（colors / typography / rounded / spacing / components）
+  → 可选：把令牌交给模型写叙述层，失败则用模板兜底
+  → 输出 Markdown（YAML 令牌 + 11 个章节）
 ```
 
 时间预算是两层：服务端总预算 38 秒，前端 60 秒超时；抓取单次 15 秒，CSS 单次 6 秒。

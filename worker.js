@@ -58,7 +58,15 @@ function isRateLimited(ip) {
   return bucket.count > RATE_LIMIT.max;
 }
 
-async function handleAnalyze(request) {
+function llmConfig(env) {
+  return {
+    apiKey: env && env.LLM_API_KEY ? String(env.LLM_API_KEY) : '',
+    baseUrl: env && env.LLM_BASE_URL ? String(env.LLM_BASE_URL) : '',
+    model: env && env.LLM_MODEL ? String(env.LLM_MODEL) : ''
+  };
+}
+
+async function handleAnalyze(request, env) {
   if (request.method === 'OPTIONS') {
     return new Response(null, { status: 204, headers: CORS_HEADERS });
   }
@@ -91,7 +99,10 @@ async function handleAnalyze(request) {
   }
 
   try {
-    const result = await analyzeSite(payload.url);
+    const result = await analyzeSite(payload.url, {
+      ai: payload.ai !== false,
+      llm: llmConfig(env)
+    });
     return jsonResponse({ ok: true, data: result });
   } catch (err) {
     const message =
@@ -108,7 +119,14 @@ export default {
     const url = new URL(request.url);
 
     if (url.pathname === '/api/analyze') {
-      return handleAnalyze(request);
+      return handleAnalyze(request, env);
+    }
+
+    if (url.pathname === '/api/capabilities') {
+      return jsonResponse({
+        ok: true,
+        data: { ai: Boolean(llmConfig(env).apiKey) }
+      });
     }
 
     if (url.pathname === '/healthz') {

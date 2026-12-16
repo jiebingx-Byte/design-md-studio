@@ -54,6 +54,14 @@
       <button type="button" data-url="https://tailwindcss.com">tailwindcss.com</button>
     </div>
 
+    <div class="ai-row">
+      <label class="ai-toggle" id="ai-toggle-wrap" hidden>
+        <input type="checkbox" id="ai-toggle" checked />
+        <span>AI 深度分析（生成完整设计规范）</span>
+      </label>
+      <span class="ai-hint" id="ai-hint">未配置模型接口，将输出模板化规范</span>
+    </div>
+
     <div class="pipeline" id="pipeline" hidden>
       <div class="step" data-step="fetch"><span class="pulse"></span><span>抓取页面与样式表</span></div>
       <div class="step" data-step="extract"><span class="pulse"></span><span>提取设计令牌</span></div>
